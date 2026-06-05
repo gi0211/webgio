@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Tabel Periodik</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow-x:hidden}
+body{background:#0f1117;font-family:system-ui,-apple-system,sans-serif}
+
+#landscape-overlay{
+  display:none;position:fixed;inset:0;z-index:9999;
+  background:#0f1117;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  color:#e2e8f0;text-align:center;padding:24px;
+}
+#landscape-overlay .rotate-icon{font-size:52px;animation:rotateAnim 1.5s ease-in-out infinite alternate}
+#landscape-overlay p{font-size:14px;color:#94a3b8;line-height:1.6}
+@keyframes rotateAnim{0%{transform:rotate(-20deg)}100%{transform:rotate(20deg)}}
+
+#wrap{background:#0f1117;padding:10px;max-width:960px;margin:0 auto}
+.topbar{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.pt-title{font-size:13px;font-weight:600;color:#e2e8f0;white-space:nowrap}
+.filters{display:flex;gap:4px;flex-wrap:wrap}
+.fb{font-size:9px;padding:2px 7px;border-radius:20px;border:1px solid rgba(255,255,255,0.15);cursor:pointer;font-weight:500;transition:all 0.2s;white-space:nowrap;line-height:1.6;background:rgba(255,255,255,0.04);color:#64748b}
+.fb:hover{background:rgba(255,255,255,0.1);color:#e2e8f0}
+.fb.on{font-weight:700;box-shadow:0 0 0 1.5px currentColor;filter:brightness(1.3)}
+.main{display:flex;gap:10px;align-items:flex-start}
+.table-side{flex:1;min-width:0}
+.detail-side{width:170px;flex-shrink:0}
+.pt-grid{display:grid;grid-template-columns:repeat(18,1fr);gap:2px}
+.el{border-radius:3px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1px;transition:transform 0.13s cubic-bezier(.34,1.56,.64,1),opacity 0.18s,box-shadow 0.13s;position:relative;border:1px solid rgba(255,255,255,0.1);animation:popIn 0.35s cubic-bezier(.34,1.56,.64,1) both;aspect-ratio:1;min-height:0}
+.el:hover{transform:scale(1.6)!important;z-index:50;border-color:rgba(255,255,255,0.6);box-shadow:0 2px 10px rgba(0,0,0,0.5)}
+.el.dim{opacity:0.07;transform:scale(0.93)!important}
+.el.selected{border-color:#fff!important;box-shadow:0 0 0 1.5px #fff!important;transform:scale(1.15)!important;z-index:30}
+.el .z{font-size:5px;line-height:1;opacity:0.65;color:#fff;width:100%;text-align:left;padding-left:2px}
+.el .s{font-size:10px;font-weight:700;line-height:1;color:#fff;text-align:center}
+.el .nm{font-size:3.5px;line-height:1.2;opacity:0.7;text-align:center;overflow:hidden;max-width:100%;white-space:nowrap;color:#fff}
+.spacer{aspect-ratio:1}
+.gap-row{grid-column:1/-1;height:4px}
+@keyframes popIn{0%{opacity:0;transform:scale(0.3)}70%{transform:scale(1.08)}100%{opacity:1;transform:scale(1)}}
+.detail{background:#1e2433;border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:12px;min-height:200px}
+.detail-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:200px;color:#4a5568;font-size:11px;text-align:center;gap:6px}
+.detail-empty .arrow{font-size:22px;opacity:0.3}
+.d-sym{font-size:36px;font-weight:700;line-height:1;margin-bottom:2px}
+.d-num{font-size:10px;color:#64748b;margin-bottom:1px}
+.d-name{font-size:13px;font-weight:600;color:#e2e8f0;margin-bottom:8px}
+.d-cat{font-size:9px;padding:2px 7px;border-radius:20px;display:inline-block;margin-bottom:10px;font-weight:500}
+.d-divider{border:none;border-top:1px solid rgba(255,255,255,0.08);margin:8px 0}
+.d-row{display:flex;justify-content:space-between;align-items:center;padding:3px 0}
+.d-key{font-size:10px;color:#64748b}
+.d-val{font-size:10px;color:#cbd5e1;font-weight:500}
+.d-btn{margin-top:10px;width:100%;padding:6px;border-radius:6px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.07);color:#94a3b8;font-size:10px;cursor:pointer;transition:all 0.15s;font-family:inherit}
+.d-btn:hover{background:rgba(255,255,255,0.14);color:#e2e8f0}
+.legend{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.li{display:flex;align-items:center;gap:3px;font-size:9px;color:#64748b}
+.ld{width:7px;height:7px;border-radius:2px;flex-shrink:0}
+
+/* Mobile bottom sheet */
+#mobile-detail{
+  display:none;position:fixed;bottom:0;left:0;right:0;z-index:100;
+  background:#1a2035;border-top:1px solid rgba(255,255,255,0.15);
+  border-radius:16px 16px 0 0;padding:14px 16px 24px;
+  transform:translateY(100%);transition:transform 0.3s cubic-bezier(.32,.72,0,1);
+  max-height:55vh;overflow-y:auto;
+}
+#mobile-detail.open{transform:translateY(0)}
+.mb-handle{width:36px;height:4px;background:rgba(255,255,255,0.2);border-radius:2px;margin:0 auto 12px}
+.mb-header{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.mb-sym{font-size:34px;font-weight:700;line-height:1}
+.mb-info{flex:1}
+.mb-name{font-size:15px;font-weight:600;color:#e2e8f0}
+.mb-num{font-size:11px;color:#64748b}
+.mb-cat{font-size:9px;padding:2px 8px;border-radius:20px;display:inline-block;margin-top:4px;font-weight:500}
+.mb-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.mb-item{background:rgba(255,255,255,0.04);border-radius:8px;padding:8px 10px}
+.mb-item-key{font-size:9px;color:#64748b;margin-bottom:2px}
+.mb-item-val{font-size:13px;color:#cbd5e1;font-weight:600}
+.mb-btn{margin-top:12px;width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.07);color:#94a3b8;font-size:11px;cursor:pointer;transition:all 0.15s;font-family:inherit}
+.mb-btn:active{background:rgba(255,255,255,0.14);color:#e2e8f0}
+.mb-close{position:absolute;top:14px;right:16px;background:rgba(255,255,255,0.08);border:none;border-radius:50%;width:28px;height:28px;color:#94a3b8;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+#sheet-overlay{display:none;position:fixed;inset:0;z-index:99;background:rgba(0,0,0,0.5);opacity:0;transition:opacity 0.3s}
+#sheet-overlay.open{opacity:1}
+
+/* Mobile landscape */
+@media (max-width:900px) and (orientation:landscape){
+  #wrap{padding:5px}
+  .topbar{margin-bottom:4px}
+  .pt-title{font-size:11px}
+  .fb{font-size:8px;padding:1px 5px}
+  .main{gap:6px}
+  .detail-side{width:130px}
+  .el .s{font-size:8px}
+  .el .z{font-size:4px}
+  .el .nm{font-size:3px}
+  .pt-grid{gap:1px}
+  .d-sym{font-size:26px}
+  .d-name{font-size:11px}
+}
+
+/* Mobile portrait: hide desktop detail, show sheet */
+@media (max-width:700px) and (orientation:portrait){
+  .detail-side{display:none}
+  #mobile-detail{display:block}
+  #wrap{padding:6px 5px 80px}
+  .main{flex-direction:column}
+  .pt-grid{gap:1.5px}
+  .el .s{font-size:7px}
+  .el .z{font-size:4px}
+  .el .nm{font-size:3px}
+  .fb{font-size:8px;padding:1.5px 5px}
+}
+</style>
+</head>
+<body>
+
+<div id="landscape-overlay">
+  <div class="rotate-icon">📱</div>
+  <div style="font-size:17px;font-weight:700;color:#e2e8f0;margin-bottom:4px">Putar HP ke Lanskap</div>
+  <p>Tabel periodik lebih nyaman<br>dilihat dalam posisi horizontal</p>
+  <div style="font-size:11px;color:#475569;margin-top:8px">Ketuk untuk tutup</div>
+</div>
+
+<div id="wrap">
+  <div class="topbar">
+    <span class="pt-title">Tabel Periodik</span>
+    <div class="filters" id="fbar"></div>
+  </div>
+  <div class="main">
+    <div class="table-side">
+      <div class="pt-grid" id="grid"></div>
+      <div class="legend" id="leg"></div>
+    </div>
+    <div class="detail-side">
+      <div class="detail" id="detail">
+        <div class="detail-empty" id="empty">
+          <div class="arrow">&#8592;</div>
+          <div>Klik unsur<br>untuk detail</div>
+        </div>
+        <div id="dcard" style="display:none">
+          <div class="d-sym" id="d-sym"></div>
+          <div class="d-num" id="d-num"></div>
+          <div class="d-name" id="d-name"></div>
+          <div class="d-cat" id="d-cat"></div>
+          <hr class="d-divider">
+          <div class="d-row"><span class="d-key">Massa atom</span><span class="d-val" id="d-mass"></span></div>
+          <div class="d-row"><span class="d-key">Wujud</span><span class="d-val" id="d-state"></span></div>
+          <div class="d-row"><span class="d-key">Ditemukan</span><span class="d-val" id="d-disc"></span></div>
+          <div class="d-row"><span class="d-key">Periode</span><span class="d-val" id="d-period"></span></div>
+          <div class="d-row"><span class="d-key">Golongan</span><span class="d-val" id="d-group"></span></div>
+          <hr class="d-divider">
+          <button class="d-btn" id="d-btn">Programing by Gio</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="sheet-overlay"></div>
+<div id="mobile-detail">
+  <button class="mb-close" id="mb-close">✕</button>
+  <div class="mb-handle"></div>
+  <div class="mb-header">
+    <div class="mb-sym" id="mb-sym"></div>
+    <div class="mb-info">
+      <div class="mb-name" id="mb-name"></div>
+      <div class="mb-num" id="mb-num"></div>
+      <div class="mb-cat" id="mb-cat"></div>
+    </div>
+  </div>
+  <div class="mb-grid">
+    <div class="mb-item"><div class="mb-item-key">Massa Atom</div><div class="mb-item-val" id="mb-mass"></div></div>
+    <div class="mb-item"><div class="mb-item-key">Wujud</div><div class="mb-item-val" id="mb-state"></div></div>
+    <div class="mb-item"><div class="mb-item-key">Ditemukan</div><div class="mb-item-val" id="mb-disc"></div></div>
+    <div class="mb-item"><div class="mb-item-key">Periode / Gol.</div><div class="mb-item-val" id="mb-pg"></div></div>
+  </div>
+  <button class="mb-btn" id="mb-btn">Programing by Gio</button>
+</div>
+
+<script>
+const CAT={
+  alkali:    {l:"Logam alkali",        bg:"#7f1d1d",acc:"#ef4444"},
+  alkaline:  {l:"Logam alkali tanah",  bg:"#7c2d12",acc:"#f97316"},
+  transition:{l:"Logam transisi",      bg:"#1e3a5f",acc:"#3b82f6"},
+  post:      {l:"Logam pasca transisi",bg:"#064e3b",acc:"#10b981"},
+  metalloid: {l:"Metaloid",            bg:"#3b0764",acc:"#a855f7"},
+  nonmetal:  {l:"Nonlogam",            bg:"#1e3a5f",acc:"#60a5fa"},
+  halogen:   {l:"Halogen",             bg:"#4a044e",acc:"#e879f9"},
+  noble:     {l:"Gas mulia",           bg:"#134e4a",acc:"#2dd4bf"},
+  lanthanide:{l:"Lantanida",           bg:"#451a03",acc:"#f59e0b"},
+  actinide:  {l:"Aktinida",            bg:"#1c1917",acc:"#a8a29e"},
+};
+
+const EL=[
+  {n:1,s:"H",nm:"Hidrogen",c:"nonmetal",r:1,col:1,m:"1.008",st:"Gas",d:"1766"},
+  {n:2,s:"He",nm:"Helium",c:"noble",r:1,col:18,m:"4.003",st:"Gas",d:"1895"},
+  {n:3,s:"Li",nm:"Litium",c:"alkali",r:2,col:1,m:"6.941",st:"Padat",d:"1817"},
+  {n:4,s:"Be",nm:"Berilium",c:"alkaline",r:2,col:2,m:"9.012",st:"Padat",d:"1798"},
+  {n:5,s:"B",nm:"Boron",c:"metalloid",r:2,col:13,m:"10.81",st:"Padat",d:"1808"},
+  {n:6,s:"C",nm:"Karbon",c:"nonmetal",r:2,col:14,m:"12.01",st:"Padat",d:"Kuno"},
+  {n:7,s:"N",nm:"Nitrogen",c:"nonmetal",r:2,col:15,m:"14.01",st:"Gas",d:"1772"},
+  {n:8,s:"O",nm:"Oksigen",c:"nonmetal",r:2,col:16,m:"16.00",st:"Gas",d:"1774"},
+  {n:9,s:"F",nm:"Fluorin",c:"halogen",r:2,col:17,m:"19.00",st:"Gas",d:"1886"},
+  {n:10,s:"Ne",nm:"Neon",c:"noble",r:2,col:18,m:"20.18",st:"Gas",d:"1898"},
+  {n:11,s:"Na",nm:"Natrium",c:"alkali",r:3,col:1,m:"22.99",st:"Padat",d:"1807"},
+  {n:12,s:"Mg",nm:"Magnesium",c:"alkaline",r:3,col:2,m:"24.31",st:"Padat",d:"1755"},
+  {n:13,s:"Al",nm:"Aluminium",c:"post",r:3,col:13,m:"26.98",st:"Padat",d:"1825"},
+  {n:14,s:"Si",nm:"Silikon",c:"metalloid",r:3,col:14,m:"28.09",st:"Padat",d:"1824"},
+  {n:15,s:"P",nm:"Fosfor",c:"nonmetal",r:3,col:15,m:"30.97",st:"Padat",d:"1669"},
+  {n:16,s:"S",nm:"Belerang",c:"nonmetal",r:3,col:16,m:"32.07",st:"Padat",d:"Kuno"},
+  {n:17,s:"Cl",nm:"Klorin",c:"halogen",r:3,col:17,m:"35.45",st:"Gas",d:"1774"},
+  {n:18,s:"Ar",nm:"Argon",c:"noble",r:3,col:18,m:"39.95",st:"Gas",d:"1894"},
+  {n:19,s:"K",nm:"Kalium",c:"alkali",r:4,col:1,m:"39.10",st:"Padat",d:"1807"},
+  {n:20,s:"Ca",nm:"Kalsium",c:"alkaline",r:4,col:2,m:"40.08",st:"Padat",d:"1808"},
+  {n:21,s:"Sc",nm:"Skandium",c:"transition",r:4,col:3,m:"44.96",st:"Padat",d:"1879"},
+  {n:22,s:"Ti",nm:"Titanium",c:"transition",r:4,col:4,m:"47.87",st:"Padat",d:"1791"},
+  {n:23,s:"V",nm:"Vanadium",c:"transition",r:4,col:5,m:"50.94",st:"Padat",d:"1801"},
+  {n:24,s:"Cr",nm:"Kromium",c:"transition",r:4,col:6,m:"52.00",st:"Padat",d:"1798"},
+  {n:25,s:"Mn",nm:"Mangan",c:"transition",r:4,col:7,m:"54.94",st:"Padat",d:"1774"},
+  {n:26,s:"Fe",nm:"Besi",c:"transition",r:4,col:8,m:"55.85",st:"Padat",d:"Kuno"},
+  {n:27,s:"Co",nm:"Kobalt",c:"transition",r:4,col:9,m:"58.93",st:"Padat",d:"1735"},
+  {n:28,s:"Ni",nm:"Nikel",c:"transition",r:4,col:10,m:"58.69",st:"Padat",d:"1751"},
+  {n:29,s:"Cu",nm:"Tembaga",c:"transition",r:4,col:11,m:"63.55",st:"Padat",d:"Kuno"},
+  {n:30,s:"Zn",nm:"Seng",c:"transition",r:4,col:12,m:"65.38",st:"Padat",d:"Kuno"},
+  {n:31,s:"Ga",nm:"Galium",c:"post",r:4,col:13,m:"69.72",st:"Padat",d:"1875"},
+  {n:32,s:"Ge",nm:"Germanium",c:"metalloid",r:4,col:14,m:"72.63",st:"Padat",d:"1886"},
+  {n:33,s:"As",nm:"Arsenik",c:"metalloid",r:4,col:15,m:"74.92",st:"Padat",d:"Kuno"},
+  {n:34,s:"Se",nm:"Selenium",c:"nonmetal",r:4,col:16,m:"78.97",st:"Padat",d:"1817"},
+  {n:35,s:"Br",nm:"Bromin",c:"halogen",r:4,col:17,m:"79.90",st:"Cair",d:"1826"},
+  {n:36,s:"Kr",nm:"Kripton",c:"noble",r:4,col:18,m:"83.80",st:"Gas",d:"1898"},
+  {n:37,s:"Rb",nm:"Rubidium",c:"alkali",r:5,col:1,m:"85.47",st:"Padat",d:"1861"},
+  {n:38,s:"Sr",nm:"Stronsium",c:"alkaline",r:5,col:2,m:"87.62",st:"Padat",d:"1790"},
+  {n:39,s:"Y",nm:"Itrium",c:"transition",r:5,col:3,m:"88.91",st:"Padat",d:"1794"},
+  {n:40,s:"Zr",nm:"Zirkonium",c:"transition",r:5,col:4,m:"91.22",st:"Padat",d:"1789"},
+  {n:41,s:"Nb",nm:"Niobium",c:"transition",r:5,col:5,m:"92.91",st:"Padat",d:"1801"},
+  {n:42,s:"Mo",nm:"Molibden",c:"transition",r:5,col:6,m:"95.96",st:"Padat",d:"1778"},
+  {n:43,s:"Tc",nm:"Teknesium",c:"transition",r:5,col:7,m:"98",st:"Padat",d:"1937"},
+  {n:44,s:"Ru",nm:"Rutenium",c:"transition",r:5,col:8,m:"101.1",st:"Padat",d:"1844"},
+  {n:45,s:"Rh",nm:"Rodium",c:"transition",r:5,col:9,m:"102.9",st:"Padat",d:"1803"},
+  {n:46,s:"Pd",nm:"Paladium",c:"transition",r:5,col:10,m:"106.4",st:"Padat",d:"1803"},
+  {n:47,s:"Ag",nm:"Perak",c:"transition",r:5,col:11,m:"107.9",st:"Padat",d:"Kuno"},
+  {n:48,s:"Cd",nm:"Kadmium",c:"transition",r:5,col:12,m:"112.4",st:"Padat",d:"1817"},
+  {n:49,s:"In",nm:"Indium",c:"post",r:5,col:13,m:"114.8",st:"Padat",d:"1863"},
+  {n:50,s:"Sn",nm:"Timah",c:"post",r:5,col:14,m:"118.7",st:"Padat",d:"Kuno"},
+  {n:51,s:"Sb",nm:"Antimon",c:"metalloid",r:5,col:15,m:"121.8",st:"Padat",d:"Kuno"},
+  {n:52,s:"Te",nm:"Telurium",c:"metalloid",r:5,col:16,m:"127.6",st:"Padat",d:"1782"},
+  {n:53,s:"I",nm:"Iodin",c:"halogen",r:5,col:17,m:"126.9",st:"Padat",d:"1811"},
+  {n:54,s:"Xe",nm:"Xenon",c:"noble",r:5,col:18,m:"131.3",st:"Gas",d:"1898"},
+  {n:55,s:"Cs",nm:"Sesium",c:"alkali",r:6,col:1,m:"132.9",st:"Padat",d:"1860"},
+  {n:56,s:"Ba",nm:"Barium",c:"alkaline",r:6,col:2,m:"137.3",st:"Padat",d:"1808"},
+  {n:57,s:"La",nm:"Lantanum",c:"lanthanide",r:9,col:3,m:"138.9",st:"Padat",d:"1839"},
+  {n:58,s:"Ce",nm:"Serium",c:"lanthanide",r:9,col:4,m:"140.1",st:"Padat",d:"1803"},
+  {n:59,s:"Pr",nm:"Praseodimium",c:"lanthanide",r:9,col:5,m:"140.9",st:"Padat",d:"1885"},
+  {n:60,s:"Nd",nm:"Neodimium",c:"lanthanide",r:9,col:6,m:"144.2",st:"Padat",d:"1885"},
+  {n:61,s:"Pm",nm:"Prometium",c:"lanthanide",r:9,col:7,m:"145",st:"Padat",d:"1945"},
+  {n:62,s:"Sm",nm:"Samarium",c:"lanthanide",r:9,col:8,m:"150.4",st:"Padat",d:"1879"},
+  {n:63,s:"Eu",nm:"Europium",c:"lanthanide",r:9,col:9,m:"152.0",st:"Padat",d:"1901"},
+  {n:64,s:"Gd",nm:"Gadolinium",c:"lanthanide",r:9,col:10,m:"157.3",st:"Padat",d:"1880"},
+  {n:65,s:"Tb",nm:"Terbium",c:"lanthanide",r:9,col:11,m:"158.9",st:"Padat",d:"1843"},
+  {n:66,s:"Dy",nm:"Disprosium",c:"lanthanide",r:9,col:12,m:"162.5",st:"Padat",d:"1886"},
+  {n:67,s:"Ho",nm:"Holmium",c:"lanthanide",r:9,col:13,m:"164.9",st:"Padat",d:"1878"},
+  {n:68,s:"Er",nm:"Erbium",c:"lanthanide",r:9,col:14,m:"167.3",st:"Padat",d:"1843"},
+  {n:69,s:"Tm",nm:"Tulium",c:"lanthanide",r:9,col:15,m:"168.9",st:"Padat",d:"1879"},
+  {n:70,s:"Yb",nm:"Iterbium",c:"lanthanide",r:9,col:16,m:"173.1",st:"Padat",d:"1878"},
+  {n:71,s:"Lu",nm:"Lutesium",c:"lanthanide",r:9,col:17,m:"175.0",st:"Padat",d:"1907"},
+  {n:72,s:"Hf",nm:"Hafnium",c:"transition",r:6,col:4,m:"178.5",st:"Padat",d:"1923"},
+  {n:73,s:"Ta",nm:"Tantalum",c:"transition",r:6,col:5,m:"180.9",st:"Padat",d:"1802"},
+  {n:74,s:"W",nm:"Wolfram",c:"transition",r:6,col:6,m:"183.8",st:"Padat",d:"1783"},
+  {n:75,s:"Re",nm:"Renium",c:"transition",r:6,col:7,m:"186.2",st:"Padat",d:"1925"},
+  {n:76,s:"Os",nm:"Osmium",c:"transition",r:6,col:8,m:"190.2",st:"Padat",d:"1803"},
+  {n:77,s:"Ir",nm:"Iridium",c:"transition",r:6,col:9,m:"192.2",st:"Padat",d:"1803"},
+  {n:78,s:"Pt",nm:"Platina",c:"transition",r:6,col:10,m:"195.1",st:"Padat",d:"1735"},
+  {n:79,s:"Au",nm:"Emas",c:"transition",r:6,col:11,m:"197.0",st:"Padat",d:"Kuno"},
+  {n:80,s:"Hg",nm:"Raksa",c:"transition",r:6,col:12,m:"200.6",st:"Cair",d:"Kuno"},
+  {n:81,s:"Tl",nm:"Talium",c:"post",r:6,col:13,m:"204.4",st:"Padat",d:"1861"},
+  {n:82,s:"Pb",nm:"Timbal",c:"post",r:6,col:14,m:"207.2",st:"Padat",d:"Kuno"},
+  {n:83,s:"Bi",nm:"Bismut",c:"post",r:6,col:15,m:"209.0",st:"Padat",d:"Kuno"},
+  {n:84,s:"Po",nm:"Polonium",c:"post",r:6,col:16,m:"209",st:"Padat",d:"1898"},
+  {n:85,s:"At",nm:"Astatin",c:"halogen",r:6,col:17,m:"210",st:"Padat",d:"1940"},
+  {n:86,s:"Rn",nm:"Radon",c:"noble",r:6,col:18,m:"222",st:"Gas",d:"1900"},
+  {n:87,s:"Fr",nm:"Fransium",c:"alkali",r:7,col:1,m:"223",st:"Padat",d:"1939"},
+  {n:88,s:"Ra",nm:"Radium",c:"alkaline",r:7,col:2,m:"226",st:"Padat",d:"1898"},
+  {n:89,s:"Ac",nm:"Aktinium",c:"actinide",r:10,col:3,m:"227",st:"Padat",d:"1899"},
+  {n:90,s:"Th",nm:"Torium",c:"actinide",r:10,col:4,m:"232.0",st:"Padat",d:"1829"},
+  {n:91,s:"Pa",nm:"Protaktinium",c:"actinide",r:10,col:5,m:"231.0",st:"Padat",d:"1913"},
+  {n:92,s:"U",nm:"Uranium",c:"actinide",r:10,col:6,m:"238.0",st:"Padat",d:"1789"},
+  {n:93,s:"Np",nm:"Neptunium",c:"actinide",r:10,col:7,m:"237",st:"Padat",d:"1940"},
+  {n:94,s:"Pu",nm:"Plutonium",c:"actinide",r:10,col:8,m:"244",st:"Padat",d:"1940"},
+  {n:95,s:"Am",nm:"Amerisium",c:"actinide",r:10,col:9,m:"243",st:"Padat",d:"1944"},
+  {n:96,s:"Cm",nm:"Kurium",c:"actinide",r:10,col:10,m:"247",st:"Padat",d:"1944"},
+  {n:97,s:"Bk",nm:"Berkelium",c:"actinide",r:10,col:11,m:"247",st:"Padat",d:"1949"},
+  {n:98,s:"Cf",nm:"Kalifornium",c:"actinide",r:10,col:12,m:"251",st:"Padat",d:"1950"},
+  {n:99,s:"Es",nm:"Einsteinium",c:"actinide",r:10,col:13,m:"252",st:"Padat",d:"1952"},
+  {n:100,s:"Fm",nm:"Fermium",c:"actinide",r:10,col:14,m:"257",st:"Padat",d:"1952"},
+  {n:101,s:"Md",nm:"Mendelevium",c:"actinide",r:10,col:15,m:"258",st:"Padat",d:"1955"},
+  {n:102,s:"No",nm:"Nobelium",c:"actinide",r:10,col:16,m:"259",st:"Padat",d:"1958"},
+  {n:103,s:"Lr",nm:"Lawrensium",c:"actinide",r:10,col:17,m:"266",st:"Padat",d:"1961"},
+  {n:104,s:"Rf",nm:"Rutherfordium",c:"transition",r:7,col:4,m:"267",st:"Padat",d:"1964"},
+  {n:105,s:"Db",nm:"Dubnium",c:"transition",r:7,col:5,m:"268",st:"Padat",d:"1970"},
+  {n:106,s:"Sg",nm:"Siborgium",c:"transition",r:7,col:6,m:"271",st:"Padat",d:"1974"},
+  {n:107,s:"Bh",nm:"Bohrium",c:"transition",r:7,col:7,m:"272",st:"Padat",d:"1981"},
+  {n:108,s:"Hs",nm:"Hasium",c:"transition",r:7,col:8,m:"277",st:"Padat",d:"1984"},
+  {n:109,s:"Mt",nm:"Meitnerium",c:"transition",r:7,col:9,m:"276",st:"Padat",d:"1982"},
+  {n:110,s:"Ds",nm:"Darmstadtium",c:"transition",r:7,col:10,m:"281",st:"Padat",d:"1994"},
+  {n:111,s:"Rg",nm:"Rontgenium",c:"transition",r:7,col:11,m:"282",st:"Padat",d:"1994"},
+  {n:112,s:"Cn",nm:"Kopernisium",c:"transition",r:7,col:12,m:"285",st:"Cair",d:"1996"},
+  {n:113,s:"Nh",nm:"Nihonium",c:"post",r:7,col:13,m:"286",st:"Padat",d:"2003"},
+  {n:114,s:"Fl",nm:"Flerovium",c:"post",r:7,col:14,m:"289",st:"Padat",d:"1999"},
+  {n:115,s:"Mc",nm:"Moskovium",c:"post",r:7,col:15,m:"289",st:"Padat",d:"2003"},
+  {n:116,s:"Lv",nm:"Livermoorium",c:"post",r:7,col:16,m:"293",st:"Padat",d:"2000"},
+  {n:117,s:"Ts",nm:"Tennesin",c:"halogen",r:7,col:17,m:"294",st:"Padat",d:"2009"},
+  {n:118,s:"Og",nm:"Oganesson",c:"noble",r:7,col:18,m:"294",st:"Gas",d:"2002"},
+];
+
+const grid=document.getElementById('grid');
+const fbar=document.getElementById('fbar');
+const leg=document.getElementById('leg');
+let selDiv=null,active=null,divs={};
+
+// Landscape detection
+function checkOrientation(){
+  const isMobile=window.innerWidth<=900||/Mobi|Android/i.test(navigator.userAgent);
+  const isPortrait=window.innerHeight>window.innerWidth;
+  const ov=document.getElementById('landscape-overlay');
+  if(isMobile&&isPortrait&&window.innerWidth<600){
+    ov.style.display='flex';
+  } else {
+    ov.style.display='none';
+  }
+}
+window.addEventListener('resize',checkOrientation);
+window.addEventListener('orientationchange',checkOrientation);
+checkOrientation();
+document.getElementById('landscape-overlay').addEventListener('click',function(){this.style.display='none'});
+
+function build(){
+  const map={};
+  EL.forEach(e=>map[e.r+','+e.col]=e);
+  for(let r=1;r<=10;r++){
+    if(r===8){const g=document.createElement('div');g.className='gap-row';grid.appendChild(g);continue}
+    for(let c=1;c<=18;c++){
+      const e=map[r+','+c];
+      if(e){
+        const cat=CAT[e.c];
+        const d=document.createElement('div');
+        d.className='el';
+        d.style.background=cat.bg;
+        d.style.animationDelay=(e.n*3.5)+'ms';
+        d.innerHTML='<span class="z">'+e.n+'</span><span class="s">'+e.s+'</span><span class="nm">'+e.nm+'</span>';
+        d.dataset.cat=e.c;d.dataset.n=e.n;
+        d.addEventListener('click',()=>selectEl(e,d));
+        grid.appendChild(d);divs[e.n]=d;
+      } else {
+        const sp=document.createElement('div');sp.className='spacer';grid.appendChild(sp);
+      }
+    }
+  }
+}
+
+function isMobilePortrait(){return window.innerWidth<=700&&window.innerHeight>window.innerWidth}
+
+function selectEl(e,d){
+  if(selDiv)selDiv.classList.remove('selected');
+  selDiv=d;d.classList.add('selected');
+  const cat=CAT[e.c];
+  const period=e.r<=7?e.r:(e.r===9?'6 (Lan)':'7 (Akt)');
+  const group=e.col<=2||e.col>=13?e.col:'3-12';
+
+  // Desktop panel
+  document.getElementById('empty').style.display='none';
+  document.getElementById('dcard').style.display='block';
+  const sym=document.getElementById('d-sym');
+  sym.textContent=e.s;sym.style.color=cat.acc;
+  document.getElementById('d-num').textContent='Nomor atom: '+e.n;
+  document.getElementById('d-name').textContent=e.nm;
+  const catEl=document.getElementById('d-cat');
+  catEl.textContent=cat.l;catEl.style.background=cat.bg;catEl.style.color=cat.acc;catEl.style.border='1px solid '+cat.acc+'55';
+  document.getElementById('d-mass').textContent=e.m+' u';
+  document.getElementById('d-state').textContent=e.st;
+  document.getElementById('d-disc').textContent=e.d;
+  document.getElementById('d-period').textContent=period;
+  document.getElementById('d-group').textContent=group;
+  document.getElementById('d-btn').onclick=()=>typeof sendPrompt!=='undefined'&&sendPrompt('Ceritakan lengkap tentang unsur '+e.nm+' ('+e.s+'), nomor atom '+e.n+': sejarah penemuan, sifat kimia dan fisika, kegunaan sehari-hari, dan fakta menarik!');
+
+  // Mobile sheet
+  if(isMobilePortrait()){
+    const mbSym=document.getElementById('mb-sym');
+    mbSym.textContent=e.s;mbSym.style.color=cat.acc;
+    document.getElementById('mb-name').textContent=e.nm;
+    document.getElementById('mb-num').textContent='Nomor atom: '+e.n;
+    const mbCat=document.getElementById('mb-cat');
+    mbCat.textContent=cat.l;mbCat.style.background=cat.bg;mbCat.style.color=cat.acc;mbCat.style.border='1px solid '+cat.acc+'55';
+    document.getElementById('mb-mass').textContent=e.m+' u';
+    document.getElementById('mb-state').textContent=e.st;
+    document.getElementById('mb-disc').textContent=e.d;
+    document.getElementById('mb-pg').textContent=period+' / '+group;
+    document.getElementById('mb-btn').onclick=()=>typeof sendPrompt!=='undefined'&&sendPrompt('Ceritakan lengkap tentang unsur '+e.nm+' ('+e.s+'), nomor atom '+e.n+': sejarah penemuan, sifat kimia dan fisika, kegunaan sehari-hari, dan fakta menarik!');
+    openSheet();
+  }
+}
+
+function openSheet(){
+  document.getElementById('mobile-detail').classList.add('open');
+  const ov=document.getElementById('sheet-overlay');
+  ov.style.display='block';
+  setTimeout(()=>ov.classList.add('open'),10);
+}
+function closeSheet(){
+  document.getElementById('mobile-detail').classList.remove('open');
+  const ov=document.getElementById('sheet-overlay');
+  ov.classList.remove('open');
+  setTimeout(()=>ov.style.display='none',300);
+}
+document.getElementById('mb-close').addEventListener('click',closeSheet);
+document.getElementById('sheet-overlay').addEventListener('click',closeSheet);
+
+function buildFilters(){
+  const all=document.createElement('button');
+  all.className='fb on';all.textContent='Semua';
+  all.style.color='#e2e8f0';all.style.borderColor='rgba(255,255,255,0.4)';all.style.background='rgba(255,255,255,0.15)';
+  all._acc='#e2e8f0';all._bg='rgba(255,255,255,0.15)';
+  all.onclick=()=>setFilter(null,all);
+  fbar.appendChild(all);
+  Object.entries(CAT).forEach(([k,v])=>{
+    const b=document.createElement('button');
+    b.className='fb';b.style.color=v.acc;b.style.borderColor=v.acc+'55';b.style.background='transparent';
+    b._acc=v.acc;b._bg=v.bg;b.textContent=v.l;
+    b.onclick=()=>setFilter(k,b);
+    fbar.appendChild(b);
+  });
+}
+
+function buildLegend(){
+  Object.entries(CAT).forEach(([k,v])=>{
+    const item=document.createElement('div');
+    item.className='li';
+    item.innerHTML='<div class="ld" style="background:'+v.bg+';border:1px solid '+v.acc+'66"></div><span style="color:'+v.acc+'99">'+v.l+'</span>';
+    leg.appendChild(item);
+  });
+}
+
+function setFilter(cat,btn){
+  active=cat;
+  document.querySelectorAll('.fb').forEach(b=>{b.classList.remove('on');b.style.background='transparent';b.style.borderColor=b._acc+'55'});
+  btn.classList.add('on');btn.style.background=btn._bg;btn.style.borderColor=btn._acc+'cc';
+  Object.values(divs).forEach(d=>{
+    if(!cat||d.dataset.cat===cat)d.classList.remove('dim');
+    else d.classList.add('dim');
+  });
+}
+
+build();buildFilters();buildLegend();
+</script>
+</body>
+</html>
+ENDOFFILE
